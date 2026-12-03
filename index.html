@@ -574,11 +574,11 @@ footer{max-width:1180px;margin:8px auto 0;font-size:12px;color:var(--muted)}
     <div class="controls">
       <div class="field"><label for="arch">Arquetipo</label><select id="arch"></select></div>
       <div class="field"><label for="level">Nivel</label>
-        <div class="lvl"><input type="range" id="level" min="1" max="55" value="55"><output id="levelOut">55</output></div></div>
+        <div class="lvl"><input type="range" id="level" min="1" max="70" value="70"><output id="levelOut">70</output></div></div>
       <button class="btn" id="resetBtn" type="button">Reiniciar</button>
     </div>
     <div class="budget">
-      <div class="fig num" id="budgetFig">0 <span>/ 1419 AP</span></div>
+      <div class="fig num" id="budgetFig">0 <span>/ 1869 AP</span></div>
       <div class="meter" id="meter"><i style="width:0"></i></div>
       <div class="note num" id="budgetNote"></div>
     </div>
@@ -700,7 +700,7 @@ footer{max-width:1180px;margin:8px auto 0;font-size:12px;color:var(--muted)}
   <div class="panel" id="p-maestrias" role="tabpanel" aria-labelledby="t-maestrias" hidden>
     <div class="inner">
       <section class="card mastsum"><h3>Lo que suman tus maestrías</h3><div class="fx" id="mastSum"></div>
-        <p class="hint">Cada arquetipo que subas da +1 permanentes a todos tus arquetipos: dos atributos en el nivel 10, uno en el 30 y otro en el 55. No cuestan AP.</p></section>
+        <p class="hint">Cada arquetipo que subas da bonos permanentes a todos tus arquetipos: dos atributos en el nivel 10 (+1 c/u), +2 a uno de ellos en el nivel 30 y +1 a cada uno en el nivel 55 (máximo +6 por arquetipo). No cuestan AP.</p></section>
       <section class="card"><h3>Guía de bonos por arquetipo <span class="h3n">para decidir qué maxear</span></h3>
         <p class="hint">Todos los arquetipos y sus bonos, para comparar de una y saber cuál conviene subir a nivel 55 primero.</p>
         <div class="mastgrid" id="mastGuide"></div></section>
@@ -1011,13 +1011,14 @@ function badge(n,plus){const g=PSG[n]||"";
 const SLOT_LV=[5,15,40,55];
 const BYID=Object.fromEntries(A.map(a=>[a.id,a]));
 const AP41=[25,25,25,25,44,25,25,25,25,63,25,25,25,25,50];
-function budgetFor(l){if(l>=40){let t=962;for(let i=41;i<=l;i++)t+=AP41[i-41];return t;}return Math.round(962*l/40);}
+const AP56=[25,25,25,25,50,25,25,25,25,50,25,25,25,25,50];
+function budgetFor(l){if(l>=56){let t=1419;for(let i=56;i<=l;i++)t+=AP56[i-56];return t;}if(l>=40){let t=962;for(let i=41;i<=l;i++)t+=AP41[i-41];return t;}return Math.round(962*l/40);}
 
 const $=id=>document.getElementById(id);
 const store={get(k){try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}};
 let S=null;
 function fresh(id,level){const a=BYID[id];const v={};Object.keys(a.S).forEach(k=>v[k]=a.S[k]);
-  return {arch:id,level:level||55,v,sm:a.st?a.st[0]:0,wf:a.st?a.st[3]:0,mast:(S&&S.mast)||{},
+  return {arch:id,level:level||70,v,sm:a.st?a.st[0]:0,wf:a.st?a.st[3]:0,mast:(S&&S.mast)||{},
     h:Math.round(a.hd),w:Math.round(a.wd),ps:["","","",""],spec:null,rep:1,gender:(S&&S.gender==="f")?"f":"m"};}
 function sample(){// Ejemplo inicial: Finisher nivel 55 con Finisher+ cumplida
   const s=fresh("finisher",55);Object.assign(s.v,{bc:90,com:92,rea:90,fin:92,acc:88,spr:84,pos:90,agi:84,shp:85,vol:80,sta:80,dri:80,cur:80,vis:80,ls:80});s.sm=4;s.wf=4;
@@ -1103,7 +1104,7 @@ function starCost(){const a=arch();if(!a.st)return 0;let s=0;
   for(let x=a.st[0]+1;x<=S.sm;x++)s+=SM[a.st[2]][x];for(let x=a.st[3]+1;x<=S.wf;x++)s+=WF[a.st[5]][x];return s;}
 function spent(){return Object.keys(S.v).reduce((t,k)=>t+attrCost(k),0)+starCost();}
 function bonus(k){let b=0;A.forEach(a=>{const lv=a.id===S.arch?S.level:(S.mast[a.id]||0);
-  if(lv>=10){if(a.m[0]===k)b++;if(a.m[1]===k)b++;} if(lv>=30&&a.m[1]===k)b++; if(lv>=55&&a.m[0]===k)b++;});return b;}
+  if(lv>=10){if(a.m[0]===k)b++;if(a.m[1]===k)b++;} if(lv>=30&&a.m[1]===k)b+=2; if(lv>=55){if(a.m[0]===k)b++;if(a.m[1]===k)b++;}});return b;}
 
 function buildArchSelect(){const sel=$("arch");sel.innerHTML="";
   [["Delanteros",["finisher","magician","spark","target"]],["Mediocampistas",["creator","maestro","disruptor","recycler"]],["Defensores",["boss","marauder","progressor"]],["Arqueros",["shotstopper","sweeper"]]]
@@ -1133,7 +1134,7 @@ function update(){const a=arch(),B=budgetFor(S.level),U=spent(),R=B-U;
   $("budgetFig").innerHTML=`${U} <span>/ ${B} AP${S.level<40?" aprox.":""}</span>`;
   $("mobAP").innerHTML=`<b>${U}</b><small>/ ${B} AP</small>`;$("mobAP").classList.toggle("over",R<0);$("mobAP").title=R<0?`Te pasaste por ${-R} AP`:`Te quedan ${R} AP`;
   const m=$("meter");m.classList.toggle("over",R<0);m.firstElementChild.style.width=Math.min(100,U/B*100)+"%";
-  $("budgetNote").innerHTML=R>=0?`Te quedan <b>${R} AP</b> · al nivel 55 tendrías 1419`:`<span class="over-txt">Te pasaste por ${-R} AP</span>`;
+  $("budgetNote").innerHTML=R>=0?`Te quedan <b>${R} AP</b> · al nivel 70 tendrías 1869`:`<span class="over-txt">Te pasaste por ${-R} AP</span>`;
   const bm=bodyMods(),ar=accelerate();
   $("tbAttr").textContent=`${U} AP`;$("tbBody").textContent=`${S.h} cm`;
   $("archInfo").innerHTML=`${a.pos} · inspirado en ${a.ins} · <span class="chip ok" title="${ar[1]}">AcceleRATE: ${ar[0]}</span>`;
@@ -1460,13 +1461,13 @@ function renderMiles(){const a=arch();
 
 function renderMastGuide(){const sh=k=>NAME[k].replace(" (GK)","");
   $("mastGuide").innerHTML=A.map(a=>{
-    const steps=[[10,`+1 ${sh(a.m[0])}, +1 ${sh(a.m[1])}`],[30,`+1 ${sh(a.m[1])}`],[55,`+1 ${sh(a.m[0])}`]];
+    const steps=[[10,`+1 ${sh(a.m[0])}, +1 ${sh(a.m[1])}`],[30,`+2 ${sh(a.m[1])}`],[55,`+1 ${sh(a.m[0])}, +1 ${sh(a.m[1])}`]];
     return `<article class="mcard"><header><b>${esc(a.n)}</b><small>${esc(a.pos)}</small></header>
       <ul class="msteps">${steps.map(([l,t])=>`<li><span class="num">${l}</span>${t}</li>`).join("")}</ul></article>`;
   }).join("");}
 function renderMast(){const box=$("mast"),sh=k=>NAME[k].replace(" (GK)","");
   box.innerHTML=A.map(a=>{const own=a.id===S.arch;const lv=own?S.level:(S.mast[a.id]||0);
-    const steps=[[10,`+1 ${sh(a.m[0])}, +1 ${sh(a.m[1])}`],[30,`+1 ${sh(a.m[1])}`],[55,`+1 ${sh(a.m[0])}`]];
+    const steps=[[10,`+1 ${sh(a.m[0])}, +1 ${sh(a.m[1])}`],[30,`+2 ${sh(a.m[1])}`],[55,`+1 ${sh(a.m[0])}, +1 ${sh(a.m[1])}`]];
     const seg=own?`<p class="ownlv">Es tu arquetipo: usa tu nivel actual (${S.level}).</p>`
       :`<div class="seg" role="radiogroup" aria-label="Nivel de ${a.n}">${[0,10,30,55].map(x=>`<button type="button" role="radio" aria-checked="${lv===x}" class="${lv===x?"sel":""}" data-m="${a.id}" data-lv="${x}">${x?x+"+":"—"}</button>`).join("")}</div>`;
     return `<article class="mcard${own?" own":""}${lv>=10?" act":""}"><header><b>${a.n}</b><small>${a.pos}</small></header>
@@ -1879,7 +1880,7 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;","
 function load(s){if(!s||!BYID[s.arch])return false;const base=fresh(s.arch,s.level);
   Object.keys(base.v).forEach(k=>{const a=BYID[s.arch];if(s.v&&typeof s.v[k]==="number")base.v[k]=Math.max(a.S[k],Math.min(a.C[k],s.v[k]));});
   const a=BYID[s.arch];if(a.st){base.sm=Math.max(a.st[0],Math.min(a.st[1],s.sm||0));base.wf=Math.max(a.st[3],Math.min(a.st[4],s.wf||0));}
-  base.level=Math.max(1,Math.min(55,s.level||55));base.mast=s.mast||{};
+  base.level=Math.max(1,Math.min(70,s.level||70));base.mast=s.mast||{};
   if(typeof s.h==="number")base.h=Math.max(a.hr[0],Math.min(a.hr[1],s.h));if(typeof s.w==="number")base.w=Math.max(a.wr[0],Math.min(a.wr[1],s.w));
   if(Array.isArray(s.ps))base.ps=[0,1,2,3].map(i=>PSDESC[s.ps[i]]?s.ps[i]:"");
   base.gender=s.gender==="f"?"f":"m";base.useFinal=!!s.useFinal;if(["att","mid","def","gk"].includes(s.line))base.line=s.line;base.facAllLines=!!s.facAllLines;if(s.spec===0||s.spec===1||s.spec===2)base.spec=s.spec;if(s.rep===0||s.rep===1)base.rep=s.rep;S=base;renderGroups();update();return true;}
