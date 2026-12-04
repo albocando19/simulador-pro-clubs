@@ -278,6 +278,7 @@ textarea{width:100%;min-height:64px;background:var(--sunk);border:1px solid var(
 .cklist li{display:flex;gap:6px}
 .cklist li span{font-weight:700;width:1em;flex:none}
 .cklist li.ok span{color:var(--ok)}.cklist li.no{color:var(--muted)}.cklist li.no span{color:var(--warn)}
+.eaclubhead{display:flex;align-items:center;gap:12px}
 .statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:10px}
 .stat{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px 12px;display:flex;flex-direction:column;gap:3px;min-width:0}
 .stat b{font-family:var(--display);font-size:20px;font-weight:700;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -758,11 +759,13 @@ footer{max-width:1180px;margin:8px auto 0;font-size:12px;color:var(--muted)}
         <div class="subtabs" id="clubSubtabs"></div>
         <p class="hint" id="eaStatus">Esto lo actualiza Beto a mano cada tanto (EA bloquea traerlo solo). Última actualización: —</p>
       </section>
+      <section class="card" id="eaClubHeadCard" hidden><div id="eaClubHead"></div></section>
       <section class="card" id="eaRecordCard" hidden><h3>Récord del club</h3><div id="eaRecord"></div></section>
       <section class="card" id="eaPlayersCard" hidden><h3>Jugadores</h3><p class="hint">Tocá un encabezado para ordenar. Por defecto, de mejor a peor rating.</p><div class="tbl" id="eaPlayers" style="overflow-x:auto"></div></section>
       <section class="card" id="eaLeagueStatsCard" hidden><h3>Liga <span class="h3n">solo de los partidos de liga de abajo</span></h3><div id="eaLeagueRecord"></div><div class="tbl" id="eaLeaguePlayers" style="overflow-x:auto;margin-top:10px"></div></section>
       <section class="card" id="eaMatchesCard" hidden><h3>Últimos partidos de liga</h3><div id="eaMatches"></div></section>
       <section class="card" id="eaPlayoffStatsCard" hidden><h3>Playoffs <span class="h3n">acumulado de todos los playoffs registrados</span></h3><div id="eaPlayoffRecord"></div><div class="tbl" id="eaPlayoffPlayers" style="overflow-x:auto;margin-top:10px"></div></section>
+      <section class="card" id="eaAchievementsCard" hidden><h3>Historial de playoffs <span class="h3n">mejor puesto alcanzado por temporada cerrada</span></h3><div id="eaAchievements"></div></section>
       <section class="card" id="eaPlayoffsCard" hidden><h3>Últimos partidos de playoffs</h3><div id="eaPlayoffs"></div></section>
       <details id="eaRawBox" hidden><summary class="hint">Ver datos crudos (por si algo no se ve bien)</summary><pre id="eaRaw" style="white-space:pre-wrap;font-size:11px;max-height:300px;overflow:auto"></pre></details>
     </div>
@@ -1294,9 +1297,32 @@ $("eaPlayers").addEventListener("click",e=>{
   else{EA_SORT.key=k;EA_SORT.dir=(k==="name"||k==="proName"||k==="favoritePosition")?1:-1;}
   eaRenderPlayers(EA_LAST_MEM);
 });
+const CREST_BASE="https://eafc24.content.easports.com/fifa/fltOnlineAssets/24B23FDE-7835-41C2-87A2-F453DFDB2E82/2024/fcweb/crests/256x256/l";
+const FINISH_GROUP_LABEL={"1":"Champion","2":"Subcampeón","3":"Competitivo","4":"Mitad de tabla","5":"Discreto","6":"Participante"};
 function renderEaStats(d){
   const cid=String(d.clubId);
   $("eaRaw").textContent=JSON.stringify(d,null,2);$("eaRawBox").hidden=false;
+  // Escudo + nombre
+  const clubName=(EA_CLUBS[EA_ACTIVE]&&EA_CLUBS[EA_ACTIVE].name)||"";
+  if(d.crest&&d.crest.crestAssetId){
+    $("eaClubHeadCard").hidden=false;
+    $("eaClubHead").innerHTML=`<div class="eaclubhead"><img src="${CREST_BASE}${esc(d.crest.crestAssetId)}.png" alt="Escudo de ${esc(clubName)}" width="64" height="64" loading="lazy" style="display:block"><h3 style="margin:0">${esc(clubName)}</h3></div>`;
+  } else {
+    $("eaClubHeadCard").hidden=true;
+  }
+  // Historial de playoffs (temporadas cerradas)
+  const ach=d.achievements||[];
+  if(ach.length){
+    $("eaAchievementsCard").hidden=false;
+    const sorted=[...ach].sort((a,b)=>(+b.seasonId||0)-(+a.seasonId||0));
+    $("eaAchievements").innerHTML=`<div class="statgrid">${sorted.map(a=>{
+      const lbl=FINISH_GROUP_LABEL[String(a.bestFinishGroup)]||`Grupo ${esc(a.bestFinishGroup)}`;
+      const tempLbl=a.seasonId?`Temporada ${+a.seasonId}`:"Temporada";
+      return `<div class="stat"><b>${lbl}</b><span>${tempLbl} · división ${esc(a.bestDivision??"—")}</span></div>`;
+    }).join("")}</div>`;
+  } else {
+    $("eaAchievementsCard").hidden=true;
+  }
   // Récord
   const ov=(d.overall||[])[0];
   if(ov){$("eaRecordCard").hidden=false;
@@ -1396,7 +1422,7 @@ $("clubSubtabs").addEventListener("click",e=>{
 function renderEaTab(){
   eaRenderSubtabs();
   const cur=EA_CLUBS[EA_ACTIVE],d=cur&&cur.data;
-  if(!d){["eaRecordCard","eaPlayersCard","eaLeagueStatsCard","eaMatchesCard","eaPlayoffStatsCard","eaPlayoffsCard","eaRawBox"].forEach(id=>$(id).hidden=true);
+  if(!d){["eaClubHeadCard","eaRecordCard","eaPlayersCard","eaLeagueStatsCard","eaMatchesCard","eaPlayoffStatsCard","eaAchievementsCard","eaPlayoffsCard","eaRawBox"].forEach(id=>$(id).hidden=true);
     $("eaStatus").textContent=`Todavía no hay datos cargados para ${cur?esc(cur.name):"este club"}.`;return;}
   renderEaStats(d);
   $("eaStatus").textContent="Última actualización: "+(d.at?new Date(d.at).toLocaleString("es-AR"):"—");}
