@@ -1299,6 +1299,11 @@ $("eaPlayers").addEventListener("click",e=>{
 });
 const CREST_BASE="https://eafc24.content.easports.com/fifa/fltOnlineAssets/24B23FDE-7835-41C2-87A2-F453DFDB2E82/2024/fcweb/crests/256x256/l";
 const FINISH_GROUP_LABEL={"1":"Champion","2":"Subcampeón","3":"Competitivo","4":"Mitad de tabla","5":"Discreto","6":"Participante"};
+function divisionLabel(n){
+  const d=+n;
+  if(!d||isNaN(d))return "—";
+  return d===1?"Elite":`División ${d-1}`;
+}
 function renderEaStats(d){
   const cid=String(d.clubId);
   $("eaRaw").textContent=JSON.stringify(d,null,2);$("eaRawBox").hidden=false;
@@ -1318,7 +1323,7 @@ function renderEaStats(d){
     $("eaAchievements").innerHTML=`<div class="statgrid">${sorted.map(a=>{
       const lbl=FINISH_GROUP_LABEL[String(a.bestFinishGroup)]||`Grupo ${esc(a.bestFinishGroup)}`;
       const tempLbl=a.seasonId?`Temporada ${+a.seasonId}`:"Temporada";
-      return `<div class="stat"><b>${lbl}</b><span>${tempLbl} · división ${esc(a.bestDivision??"—")}</span></div>`;
+      return `<div class="stat"><b>${lbl}</b><span>${tempLbl} · ${esc(divisionLabel(a.bestDivision))}</span></div>`;
     }).join("")}</div>`;
   } else {
     $("eaAchievementsCard").hidden=true;
@@ -1335,7 +1340,7 @@ function renderEaStats(d){
       ${stat(`${ov.goals??0}-${ov.goalsAgainst??0}`,"Goles a favor-en contra")}
       ${stat(racha,rachaLbl,"ok")}
       ${stat(ov.skillRating??"—","Rating de habilidad")}
-      ${stat(ov.bestDivision??"—","Mejor división")}
+      ${stat(divisionLabel(ov.bestDivision),"Mejor división")}
       ${stat(`${ov.promotions??0} / ${ov.relegations??0}`,"Ascensos / descensos")}
     </div>`;}
   // Jugadores
