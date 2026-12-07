@@ -770,6 +770,12 @@ footer{max-width:1180px;margin:8px auto 0;font-size:12px;color:var(--muted)}
       <section class="card" id="eaCurrentSeasonCard" hidden><h3>Playoffs de la temporada en curso <span class="h3n">partidos vistos desde el último cierre de temporada</span></h3><div id="eaCurrentSeasonRecord"></div><div class="tbl" id="eaCurrentSeasonPlayers" style="overflow-x:auto;margin-top:10px"></div></section>
       <section class="card" id="eaPlayoffStatsCard" hidden><h3>Playoffs <span class="h3n">acumulado de todos los playoffs registrados</span></h3><div id="eaPlayoffRecord"></div><div class="tbl" id="eaPlayoffPlayers" style="overflow-x:auto;margin-top:10px"></div></section>
       <section class="card" id="eaAchievementsCard" hidden><h3>Historial de playoffs <span class="h3n">mejor puesto alcanzado por temporada cerrada</span></h3><div id="eaAchievements"></div></section>
+      <section class="card" id="eaSeasonFilterCard" hidden><h3>Playoffs por temporada <span class="h3n">elegí qué temporada ver</span></h3>
+        <div class="field"><label for="eaSeasonSelect">Temporada</label><select id="eaSeasonSelect"></select></div>
+        <div id="eaSeasonRecord" style="margin-top:10px"></div>
+        <div class="tbl" id="eaSeasonPlayers" style="overflow-x:auto;margin-top:10px"></div>
+        <div id="eaSeasonMatches" style="margin-top:10px"></div>
+      </section>
       <section class="card" id="eaPlayoffsCard" hidden><h3>Últimos partidos de playoffs</h3><div id="eaPlayoffs"></div></section>
       <details id="eaRawBox" hidden><summary class="hint">Ver datos crudos (por si algo no se ve bien)</summary><pre id="eaRaw" style="white-space:pre-wrap;font-size:11px;max-height:300px;overflow:auto"></pre></details>
     </div>
@@ -1251,7 +1257,7 @@ $("photoInput").addEventListener("change",async e=>{
 // a mano el JSON de los 4 links — se guarda para todo el club.
 function resultado(mio,rival){const g=+mio.goals,ga=+mio.goalsAgainst;return g>ga?"G":g<ga?"P":"E";}
 const EA_POSL={forward:"Delantero",midfielder:"Mediocampista",defender:"Defensor",goalkeeper:"Arquero"};
-let EA_SORT={key:"ratingAve",dir:-1},EA_LAST_MEM=[];
+let EA_SORT={key:"ratingAve",dir:-1},EA_LAST_MEM=[],EA_LAST_D=null;
 const EA_COLS=[
   {k:"name",l:"Jugador"},
   {k:"proName",l:"Nombre pro"},
@@ -1372,6 +1378,61 @@ function renderEaStats(d){
   else $("eaPlayoffStatsCard").hidden=true;
   // Playoffs
   eaRenderMatchList("eaPlayoffsCard","eaPlayoffs",(d.playoffs||[]).slice(0,20),cid);
+  // Filtro de playoffs por temporada (elegir una temporada puntual o todas)
+  EA_LAST_D=d;
+  eaBuildSeasonOptions(d);
+  eaRenderSeasonFilter();
+}
+function eaBuildSeasonOptions(d){
+  const closed=d.playoffSeasonsClosed||{};
+  const openMatches=(d.playoffSeasonOpen&&d.playoffSeasonOpen.matches)||[];
+  const closedSids=Object.keys(closed).map(s=>+s).filter(n=>!isNaN(n)).sort((a,b)=>a-b);
+  const opts=[];
+  opts.push({value:"all",label:"Todas las temporadas"});
+  closedSids.forEach(sid=>opts.push({value:"s"+sid,label:`Temporada ${sid}`}));
+  if(openMatches.length)opts.push({value:"open",label:"Temporada en curso"});
+  const sel=$("eaSeasonSelect");
+  if(!sel)return;
+  const prev=sel.value;
+  sel.innerHTML=opts.map(o=>`<option value="${o.value}">${esc(o.label)}</option>`).join("");
+  // Si había una selección previa válida la mantenemos; si no, por defecto
+  // mostramos la temporada en curso si tiene partidos, o si no, todas.
+  if(opts.some(o=>o.value===prev))sel.value=prev;
+  else if(openMatches.length)sel.value="open";
+  else sel.value="all";
+  sel.onchange=eaRenderSeasonFilter;
+  $("eaSeasonFilterCard").hidden=opts.length<=1;
+}
+function eaRenderSeasonFilter(){
+  const d=EA_LAST_D;
+  if(!d)return;
+  const cid=String(d.clubId);
+  const sel=$("eaSeasonSelect");
+  const val=sel?sel.value:"all";
+  const closed=d.playoffSeasonsClosed||{};
+  let matches,title;
+  if(val==="all"){
+    matches=d.playoffs||[];
+    title="";
+  } else if(val==="open"){
+    matches=(d.playoffSeasonOpen&&d.playoffSeasonOpen.matches)||[];
+    title="";
+  } else {
+    const sid=val.slice(1);
+    const bucket=closed[sid]||{matches:[]};
+    matches=bucket.matches||[];
+    const lbl=FINISH_GROUP_LABEL[String(bucket.bestFinishGroup)];
+    title=lbl?`${lbl} · ${divisionLabel(bucket.bestDivision)}`:"";
+  }
+  if(matches.length){
+    renderCompStats("eaSeasonRecord","eaSeasonPlayers",matches,cid);
+  } else {
+    $("eaSeasonRecord").innerHTML="";
+    $("eaSeasonPlayers").innerHTML="";
+  }
+  const titleHtml=title?`<div class="h3n" style="float:none;display:block;margin-bottom:8px">${esc(title)}</div>`:"";
+  const listHtml=matches.length?eaMatchListHtml(matches.slice(0,30),cid):`<p class="hint">No hay partidos guardados para esta temporada.</p>`;
+  $("eaSeasonMatches").innerHTML=titleHtml+listHtml;
 }
 function compStats(matches,cid){
   let w=0,t=0,l=0,gf=0,ga=0;const pl={};
@@ -1408,7 +1469,10 @@ function renderCompStats(recBoxId,tblBoxId,matches,cid){
 function eaRenderMatchList(cardId,boxId,matches,cid){
   if(!matches.length){$(cardId).hidden=true;return;}
   $(cardId).hidden=false;
-  $(boxId).innerHTML=matches.map(m=>{
+  $(boxId).innerHTML=eaMatchListHtml(matches,cid);
+}
+function eaMatchListHtml(matches,cid){
+  return matches.map(m=>{
     const mio=m.clubs&&m.clubs[cid];const rivalId=Object.keys(m.clubs||{}).find(k=>k!==cid);const rival=rivalId&&m.clubs[rivalId];
     if(!mio||!rival)return "";
     const res=resultado(mio);const cls=res==="G"?"ok":res==="P"?"no":"draw";
@@ -1442,7 +1506,7 @@ $("clubSubtabs").addEventListener("click",e=>{
 function renderEaTab(){
   eaRenderSubtabs();
   const cur=EA_CLUBS[EA_ACTIVE],d=cur&&cur.data;
-  if(!d){["eaClubHeadCard","eaRecordCard","eaPlayersCard","eaLeagueStatsCard","eaMatchesCard","eaCurrentSeasonCard","eaPlayoffStatsCard","eaAchievementsCard","eaPlayoffsCard","eaRawBox"].forEach(id=>$(id).hidden=true);
+  if(!d){["eaClubHeadCard","eaRecordCard","eaPlayersCard","eaLeagueStatsCard","eaMatchesCard","eaCurrentSeasonCard","eaPlayoffStatsCard","eaAchievementsCard","eaSeasonFilterCard","eaPlayoffsCard","eaRawBox"].forEach(id=>$(id).hidden=true);
     $("eaStatus").textContent=`Todavía no hay datos cargados para ${cur?esc(cur.name):"este club"}.`;return;}
   renderEaStats(d);
   $("eaStatus").textContent="Última actualización: "+(d.at?new Date(d.at).toLocaleString("es-AR"):"—");}
