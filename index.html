@@ -1270,6 +1270,7 @@ const EA_COLS=[
   {k:"golesProm",l:"Goles/PJ",f:v=>v||v===0?v.toFixed(1):"—"},
   {k:"assists",l:"Asist."},
   {k:"asistProm",l:"Asist./PJ",f:v=>v||v===0?v.toFixed(1):"—"},
+  {k:"gaProm",l:"G+A/PJ",f:v=>v||v===0?v.toFixed(1):"—"},
   {k:"shotSuccessRate",l:"Prec. tiro",f:v=>v||v===0?v+"%":"—"},
   {k:"passesMade",l:"Pases"},
   {k:"pasesProm",l:"Pases/PJ",f:v=>v||v===0?v.toFixed(1):"—"},
@@ -1355,7 +1356,7 @@ function renderEaStats(d){
     </div>`;}
   // Jugadores
   const mem=(d.members&&d.members.members)||[];
-  mem.forEach(m=>{const pj=+m.gamesPlayed||0;m.golesProm=pj?(+m.goals||0)/pj:0;m.asistProm=pj?(+m.assists||0)/pj:0;m.pasesProm=pj?(+m.passesMade||0)/pj:0;});
+  mem.forEach(m=>{const pj=+m.gamesPlayed||0;m.golesProm=pj?(+m.goals||0)/pj:0;m.asistProm=pj?(+m.assists||0)/pj:0;m.pasesProm=pj?(+m.passesMade||0)/pj:0;m.gaProm=pj?((+m.goals||0)+(+m.assists||0))/pj:0;});
   if(mem.length){$("eaPlayersCard").hidden=false;EA_LAST_MEM=mem;eaRenderPlayers(mem);}
   // Liga (solo partidos cargados)
   if((d.matches||[]).length){$("eaLeagueStatsCard").hidden=false;renderCompStats("eaLeagueRecord","eaLeaguePlayers",d.matches,cid);}
@@ -1462,8 +1463,8 @@ function renderCompStats(recBoxId,tblBoxId,matches,cid){
     ${stat(s.pj?Math.round(s.w/s.pj*100)+"%":"—","% de victorias")}
   </div>`:`<p class="hint">Sin partidos cargados.</p>`;
   const sorted=[...s.players].sort((a,b)=>b.ratingAve-a.ratingAve);
-  $(tblBoxId).innerHTML=sorted.length?`<table><thead><tr><th>Jugador</th><th>PJ</th><th>Goles</th><th>Asist.</th><th>Rating</th><th>MOTM</th><th>Rojas</th></tr></thead><tbody>${
-    sorted.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.pj}</td><td>${p.goals}</td><td>${p.assists}</td><td>${p.ratingAve?p.ratingAve.toFixed(1):"—"}</td><td>${p.mom}</td><td>${p.red}</td></tr>`).join("")
+  $(tblBoxId).innerHTML=sorted.length?`<table><thead><tr><th>Jugador</th><th>PJ</th><th>Goles</th><th>Asist.</th><th>G+A/PJ</th><th>Rating</th><th>MOTM</th><th>Rojas</th></tr></thead><tbody>${
+    sorted.map(p=>`<tr><td>${esc(p.name)}</td><td>${p.pj}</td><td>${p.goals}</td><td>${p.assists}</td><td>${p.pj?((p.goals+p.assists)/p.pj).toFixed(1):"—"}</td><td>${p.ratingAve?p.ratingAve.toFixed(1):"—"}</td><td>${p.mom}</td><td>${p.red}</td></tr>`).join("")
   }</tbody></table>`:"";
 }
 function eaRenderMatchList(cardId,boxId,matches,cid){
